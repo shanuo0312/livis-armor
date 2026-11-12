@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Livis Armor：把任何事件，安全地交给任何 Agent</title>
+<style>
+:root{--bg:#fff;--text:#202124;--muted:#777;--line:#e8e8e8;--panel:#f7f7f7;--accent:#111;--accentText:#fff;--code:#111827;--codeText:#e5e7eb;--link:#315efb;--quote:#f5f5f5;--shadow:0 16px 50px rgba(0,0,0,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#151515;--text:#d3d3d3;--muted:#8b8b8b;--line:#303030;--panel:#202020;--accent:#eee;--accentText:#111;--code:#0c0f14;--codeText:#e5e7eb;--link:#8ab4f8;--quote:#202020;--shadow:0 18px 60px rgba(0,0,0,.35)}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.92;letter-spacing:.012em}.page{max-width:780px;margin:0 auto;padding:68px 42px 120px}.eyebrow{color:var(--muted);font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px}.source{padding:14px 18px;border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:13px;margin:28px 0 42px;background:var(--panel)}h1{font-size:34px;line-height:1.35;letter-spacing:-.03em;margin:0 0 20px;font-weight:800}h2{font-size:24px;line-height:1.35;margin:64px 0 26px;font-weight:800}h2::before{content:"";display:block;width:42px;height:5px;background:var(--accent);border-radius:3px;margin-bottom:14px}h3{font-size:19px;line-height:1.5;margin:40px 0 18px;font-weight:750}h4{font-size:17px;margin:30px 0 12px}p{margin:0 0 24px}strong{font-weight:750;color:var(--text)}a{color:var(--link);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--link) 30%,transparent)}a:hover{border-bottom-color:var(--link)}hr{border:0;border-top:1px solid var(--line);margin:50px 0}ul,ol{padding-left:1.35em;margin:0 0 26px}li{margin:8px 0}blockquote{margin:30px 0;padding:20px 24px;background:var(--quote);border-left:5px solid var(--accent);border-radius:0 12px 12px 0;font-size:18px;font-weight:650}blockquote p:last-child{margin-bottom:0}pre{margin:26px 0 32px;padding:22px 24px;background:var(--code);color:var(--codeText);border-radius:16px;overflow:auto;box-shadow:var(--shadow);font:13px/1.75 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.9em}p code,li code,td code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.12em .42em}.table-wrap{overflow-x:auto;margin:26px 0 34px}table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px;line-height:1.65}th,td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}th{background:var(--panel);font-weight:750}tr:last-child td{border-bottom:0}th:last-child,td:last-child{border-right:0}.diagram{margin:30px 0 40px;padding:24px 18px;background:#fff;border:1px solid #e7e7e7;border-radius:18px;overflow:auto;box-shadow:var(--shadow)}.diagram .mermaid{min-width:620px}.footer{margin-top:80px;padding-top:26px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.checklist li{list-style:none;margin-left:-1.2em}@media(max-width:720px){.page{padding:38px 20px 80px}h1{font-size:28px}h2{font-size:22px;margin-top:52px}.diagram{padding:16px 10px}.diagram .mermaid{min-width:560px}table{font-size:13px}th,td{padding:10px 12px}}
+@media print{body{font-size:12pt}.page{max-width:none;padding:0 8mm}.source{display:none}h2{break-after:avoid}pre,.diagram,table{break-inside:avoid;box-shadow:none}a{color:inherit;border:0}.diagram{overflow:visible}}
+</style>
+</head>
+<body>
+<main class="page">
+<div class="eyebrow">Livis Armor · Technical Design</div>
+<div class="source">长文版技术方案 · Markdown 为唯一内容源 · 生成日期 2026-11-11</div>
+<h1>Livis Armor：把任何事件，安全地交给任何 Agent</h1>
+<blockquote>
+<p>一套面向长期自动化、人工审批、任务恢复与多 Agent 协作的通用 Harness 技术方案<br />
+文档版本：v2.0 方案初稿<br />
+编写日期：2026-11-11<br />
+适用范围：Livis Armor v0.1～v1.0</p>
+</blockquote>
+<hr />
+<h2>先说结论</h2>
+<p>Livis Armor 不应该只是一个“帮 Agent 调模型、调工具”的循环。</p>
+<p>它更应该是 Agent 的自动化底座：</p>
+<ul>
+<li>定时任务、Webhook、监控告警、邮件或业务消息，都先变成统一事件；</li>
+<li>一个足够小、足够确定的内核，根据规则决定把任务交给谁；</li>
+<li>Claude Code、Codex、自研 Agent、ACP Agent 或一个普通脚本，都通过 Runner 插件接入；</li>
+<li>Agent 能自己完成的事直接完成，需要人拍板的事保存现场后休眠；</li>
+<li>用户几小时甚至几天后批准，系统从原来的上下文继续执行，中间不轮询、不占进程、不消耗 Token；</li>
+<li>每一步都写入不可变事件账本，失败可以解释，任务可以恢复，副作用不会因为盲目重试而重复执行；</li>
+<li>事件源、Agent、通知渠道、工具、交付流水线和评测能力全部插件化。</li>
+</ul>
+<p>因此，Livis Armor 的整体形态确定为：</p>
+<blockquote>
+<p><strong>确定性控制内核 + 可替换 Agent Runner + 插件生态 + 事件账本 + 人机协同状态机。</strong></p>
+</blockquote>
+<p>首期优先把“事件 → 路由 → Agent 执行 → 审批/交付 → 追踪”的闭环做通，再扩展复杂多 Agent 编排和分布式执行。</p>
+<hr />
+<h2>一、为什么要重新设计</h2>
+<p>上一版方案主要从“单次 Agent 怎么运行、怎么调用工具、怎么评测”出发。这些能力仍然需要，但如果系统要真正承担长期自动化任务，还会遇到五类更难的问题。</p>
+<h3>1. Agent 不应该一直等人</h3>
+<p>Agent 请求删除数据、发布代码或发送外部消息时，用户可能几分钟后回复，也可能三天后回复。</p>
+<p>如果进程一直挂着，系统会持续占用内存、连接和调度资源；如果 Agent 定时询问，又会浪费模型调用。正确做法是保存任务现场，释放所有运行资源，等新的审批事件到来后再恢复。</p>
+<h3>2. 写操作不能无脑重试</h3>
+<p>读一次网页失败，通常可以重试；但发送消息、合并代码、创建订单或删除文件如果重复执行，可能产生真实损失。</p>
+<p>系统需要知道每个动作的副作用等级，用事件账本、幂等键和 Effect 状态机处理“不知道刚才到底成功没有”的场景。</p>
+<h3>3. 外部内容不能变成系统指令</h3>
+<p>Issue、邮件、聊天消息、网页和文档都可能包含类似指令的内容。Agent 可以阅读这些资料，但它们不能修改本机策略、跳过审批或提升权限。</p>
+<p>指令、策略和外部数据必须从数据结构、文件位置、Prompt 标签到执行权限上完整分离。真正的权限决策必须在模型外完成。</p>
+<h3>4. Agent 不能无限互相叫醒</h3>
+<p>Agent A 可以派生 Agent B，B 也可以继续创建任务。如果没有链路预算，循环调用会持续消耗 Token、时间和外部配额。</p>
+<p>每条任务链必须携带剩余跳数、剩余预算和祖先链信息，到达阈值时立即熔断并通知用户。</p>
+<h3>5. 通用框架不能绑定具体产品</h3>
+<p>今天使用 Codex，明天可能换成 Claude Code、自研 SDK Agent 或远程 ACP Agent。飞书、Slack、邮件和桌面通知也只是不同的传输渠道。</p>
+<p>核心内不能出现具体厂商逻辑。更换 Agent、渠道、事件源或交付方式时，只替换插件，不修改内核。</p>
+<hr />
+<h2>二、整个系统只有一条主线</h2>
+<div class="diagram"><div class="mermaid">flowchart LR
+    E[事件发生] --&gt; N[标准化与去重]
+    N --&gt; C[合并同类事件]
+    C --&gt; R[规则匹配]
+    R --&gt; Q[生成并排队 Run]
+    Q --&gt; A[Agent Runner 执行]
+    A --&gt; D{执行结果}
+    D --&gt;|完成| F[交付结果]
+    D --&gt;|需要审批| S[保存现场并休眠]
+    D --&gt;|稍后复查| T[创建定时唤醒事件]
+    D --&gt;|派生任务| H[创建子事件]
+    S --&gt; U[用户审批事件]
+    U --&gt; A
+    H --&gt; N
+    T --&gt; N
+
+    N -.每一步先记账.-&gt; L[(Event Log)]
+    R -.规则版本.-&gt; L
+    A -.领取/输出/用量.-&gt; L
+    S -.Checkpoint.-&gt; L
+    F -.Effect 状态.-&gt; L
+</div></div>
+<p>流程可以概括为八步：</p>
+<ol>
+<li>某件事发生，Event Plugin 将它翻译成统一事件；</li>
+<li>Core 根据 <code>source + external_id</code> 去重；</li>
+<li>短时间内同一对象的多个事件按规则合并，避免多个 Agent 同时修改同一资源；</li>
+<li>Core 使用固定版本的规则生成 <code>RunPlan</code>；</li>
+<li>Scheduler 把任务租约派给合适的 Agent Runner；</li>
+<li>Agent 完成任务，或返回结构化的审批、复查、通知、派生任务请求；</li>
+<li>Core 校验策略和预算，执行、挂起或熔断；</li>
+<li>所有事实先写入事件账本，再对外确认。</li>
+</ol>
+<p>这里有一条最重要的边界：</p>
+<blockquote>
+<p>Core 决定“能不能做、交给谁做、现在是什么状态”；Agent 决定“具体怎么完成任务”。</p>
+</blockquote>
+<hr />
+<h2>三、整体架构：中间是内核，外面全部是插件</h2>
+<div class="diagram"><div class="mermaid">flowchart TB
+    subgraph Sources[事件插件]
+        CRON[Cron]
+        WEBHOOK[Webhook]
+        POLLER[Polling]
+        LOCAL[CLI / SDK]
+        MONITOR[Monitor]
+    end
+
+    subgraph Core[Livis Armor Core]
+        INBOX[Inbox / 去重]
+        ROUTER[Rule Engine]
+        SCHED[Scheduler / Lease]
+        FSM[Run State Machine]
+        LEDGER[(Event Ledger)]
+        OUTBOX[Outbox]
+
+        INBOX --&gt; ROUTER --&gt; SCHED --&gt; FSM
+        FSM --&gt; LEDGER
+        ROUTER --&gt; LEDGER
+        INBOX --&gt; LEDGER
+        FSM --&gt; OUTBOX
+    end
+
+    subgraph Runners[Agent Runner 插件]
+        CODEX[Codex CLI]
+        CLAUDE[Claude Code]
+        SDK[Managed SDK Agent]
+        ACP[ACP / Remote Agent]
+        SCRIPT[Script Runner]
+    end
+
+    subgraph Extensions[外部能力插件]
+        CHANNEL[通知与审批渠道]
+        TOOLS[Tool / MCP]
+        RUNTIME[Subprocess / Container]
+        DELIVERY[Git / CI / 发布]
+        EVAL[Evaluator / Observer]
+    end
+
+    Sources --&gt; INBOX
+    SCHED --&gt; Runners
+    Runners --&gt; FSM
+    OUTBOX --&gt; Extensions
+    Extensions --&gt; INBOX
+</div></div>
+<p>架构分为两个平面。</p>
+<h3>控制平面</h3>
+<p>由 Livis Armor Core 承担，要求确定、快速、可恢复。它只处理结构化数据，不调用模型，不访问第三方业务服务。</p>
+<h3>执行平面</h3>
+<p>由 Runner、Tool、Channel、Delivery、Evaluator 等插件承担。它们可以联网、调用模型、运行命令或对接外部系统，但必须通过标准协议向 Core 报告结果。</p>
+<p>这种分层使模型的非确定性和外部系统的不稳定性被限制在插件侧，Core 可以独立进行确定性测试和事件重放。</p>
+<hr />
+<h2>四、Armor Core：只做四件事</h2>
+<p>为了防止内核逐渐变成一个巨大平台，Core 的职责严格限制为四项。</p>
+<h3>1. 收事件</h3>
+<ul>
+<li>校验事件 Envelope；</li>
+<li>分配内部 <code>event_id</code>；</li>
+<li>根据幂等键去重；</li>
+<li>保存大 Payload 为 Artifact；</li>
+<li>在持久化成功后返回 ACK。</li>
+</ul>
+<h3>2. 按规则生成任务</h3>
+<ul>
+<li>加载固定版本的 RuleSet；</li>
+<li>匹配事件类型、来源、标签和对象；</li>
+<li>计算 Runner、工作目录、Skill、权限、预算和合并键；</li>
+<li>输出完全结构化的 <code>RunPlan</code>。</li>
+</ul>
+<p>相同的事件、相同规则版本和相同初始状态，必须产生相同 RunPlan。</p>
+<h3>3. 派发任务并维护状态</h3>
+<ul>
+<li>管理任务队列和 Runner 租约；</li>
+<li>处理超时、取消、重试和并发锁；</li>
+<li>管理等待审批、等待输入、定时唤醒和恢复；</li>
+<li>检查跳数、费用、Token、时间和工具次数预算。</li>
+</ul>
+<h3>4. 记录每一步</h3>
+<ul>
+<li>所有状态变化追加到 Event Ledger；</li>
+<li>维护可重建的 Projection；</li>
+<li>保存 Checkpoint、Artifact 和 Effect 状态；</li>
+<li>提供 <code>why</code>、<code>inspect</code>、<code>replay</code> 和审计查询。</li>
+</ul>
+<p>Core 明确不负责：</p>
+<ul>
+<li>直接调用任何模型厂商 API；</li>
+<li>直接操作 GitHub、飞书、邮件或 CI；</li>
+<li>执行不可信代码；</li>
+<li>编写具体 Agent 的 Prompt；</li>
+<li>判断自然语言内容是否已经获得审批。</li>
+</ul>
+<p>这些能力全部通过插件完成。</p>
+<h3>4.1 内核依赖边界</h3>
+<p><code>livis_armor.core</code> 建议只依赖 Python 3.11+ 标准库：</p>
+<ul>
+<li><code>asyncio</code>：并发、取消、超时；</li>
+<li><code>sqlite3</code>：单机 Event Ledger；</li>
+<li><code>dataclasses</code> / <code>typing</code>：核心契约；</li>
+<li><code>json</code> / <code>hashlib</code>：协议与内容寻址；</li>
+<li><code>subprocess</code>：可执行插件宿主；</li>
+<li><code>importlib.metadata</code>：Python 插件发现；</li>
+<li><code>tomllib</code>：基础配置。</li>
+</ul>
+<p>Pydantic、Typer、Rich、HTTPX、OpenTelemetry 和厂商 SDK 放入 CLI、SDK 或插件包，不能反向成为 Core 的强依赖。</p>
+<h3>4.2 架构边界测试</h3>
+<p>CI 必须包含以下自动检查：</p>
+<ul>
+<li>Core 不能 import 任何 <code>providers</code>、<code>channels</code>、<code>delivery</code> 包；</li>
+<li>Core 源码不能出现具体模型或渠道产品名；</li>
+<li>Core 网络访问测试默认失败；</li>
+<li>相同输入和固定 Clock/ID Generator 必须生成相同事件序列；</li>
+<li>所有状态转换必须经过 Reducer，禁止直接修改 Run Projection。</li>
+</ul>
+<hr />
+<h2>五、四个关键机制</h2>
+<p>这四个机制决定系统是一个 Demo，还是可以长期运行的自动化底座。</p>
+<h3>5.1 零消耗挂起</h3>
+<p>当任务需要用户输入或审批时，Runner 不等待，也不轮询。</p>
+<div class="diagram"><div class="mermaid">sequenceDiagram
+    participant A as Agent Runner
+    participant C as Armor Core
+    participant S as Event Ledger
+    participant N as Channel Plugin
+    actor U as User
+
+    A-&gt;&gt;C: ActionEnvelope(request_approval)
+    C-&gt;&gt;C: Policy 校验
+    C-&gt;&gt;S: approval.requested + checkpoint.saved
+    C--&gt;&gt;A: stop_and_release
+    C-&gt;&gt;N: Outbox 通知任务
+    N-&gt;&gt;U: 审批卡片
+    Note over C,A: 此时无 Runner、无轮询、无模型消耗
+    U-&gt;&gt;N: approve / reject / input
+    N-&gt;&gt;C: approval.resolved 事件
+    C-&gt;&gt;S: 先持久化事件
+    C-&gt;&gt;C: 创建 Resume Run
+    C-&gt;&gt;A: checkpoint + decision
+    A--&gt;&gt;C: 继续执行后的结果
+</div></div>
+<p>关键设计：</p>
+<ul>
+<li>挂起时保存 <code>conversation_ref</code>、Runner resume token、工作区引用、上下文摘要和待审批 Effect；</li>
+<li>Channel 只负责传递决定，无权自行改变 Run 状态；</li>
+<li>审批链接使用一次性 nonce，绑定 <code>approval_id</code>、用户身份和过期时间；</li>
+<li>重复点击按幂等规则返回第一次决定；</li>
+<li>已变化的任务上下文需要重新校验，不能盲目沿用旧审批；</li>
+<li>v0.1 不承诺跨所有 Agent 恢复原会话；不支持原生 resume 的 Runner 使用新会话 + checkpoint 摘要恢复。</li>
+</ul>
+<h3>5.2 事件溯源</h3>
+<p>系统不把数据库某一行的最终状态当作唯一事实，而把发生过的事情逐条追加记录。</p>
+<div class="diagram"><div class="mermaid">flowchart LR
+    E1[event.received] --&gt; E2[run.planned]
+    E2 --&gt; E3[run.claimed]
+    E3 --&gt; E4[runner.completed]
+    E4 --&gt; E5[approval.requested]
+    E5 --&gt; E6[approval.resolved]
+    E6 --&gt; E7[effect.started]
+    E7 --&gt; E8[effect.succeeded]
+
+    E1 &amp; E2 &amp; E3 &amp; E4 &amp; E5 &amp; E6 &amp; E7 &amp; E8 --&gt; P[Run Projection]
+</div></div>
+<p>事件写入遵循：</p>
+<ol>
+<li>只追加，不更新历史事件；</li>
+<li>每个 Aggregate 内 <code>sequence</code> 严格递增；</li>
+<li>写事件与 Outbox 任务在同一事务完成；</li>
+<li>成功落盘后才确认已接收；</li>
+<li>Projection 可以删除后从事件重建；</li>
+<li>每个 Run 固定记录 RuleSet、Plugin、Prompt 和配置版本；</li>
+<li>Artifact 使用内容 hash 校验。</li>
+</ol>
+<p>系统采用 <strong>at-least-once delivery + 幂等消费</strong>，不宣称跨外部系统的绝对 exactly-once。</p>
+<p>对于有副作用的动作，使用 Effect 状态机：</p>
+<pre><code class="language-text">PLANNED -&gt; STARTED -&gt; SUCCEEDED
+                   -&gt; FAILED_RETRYABLE
+                   -&gt; FAILED_FINAL
+                   -&gt; UNKNOWN
+</code></pre>
+<p><code>UNKNOWN</code> 表示请求可能已经被外部系统执行，但本地没有收到确认。此时只能通过外部查询接口对账，或交给用户处理，不能自动重复写入。</p>
+<h3>5.3 指令与数据分离</h3>
+<p>一个任务目录建议拆成四个信任区：</p>
+<pre><code class="language-text">run-workspace/
+├── control/
+│   ├── instruction.md      # Core 生成的可信任务指令，只读
+│   ├── policy.json         # 权限、审批和预算，只读
+│   └── resume.json         # 恢复信息，只读
+├── inputs/
+│   ├── issue-42.md         # 外部不可信资料
+│   └── webhook.json        # 外部不可信资料
+├── work/                   # Agent 可写工作区
+└── outputs/
+    └── result.json         # 结构化结果
+</code></pre>
+<p>Context Builder 按以下顺序构造任务：</p>
+<ol>
+<li>Core policy：不可被模型覆盖；</li>
+<li>Trusted instruction：RuleSet 生成；</li>
+<li>Runtime capabilities：当前真实权限；</li>
+<li>Untrusted inputs：明确标记为资料；</li>
+<li>Historical observations：历史运行结果；</li>
+<li>Output contract：Agent 必须返回的结构。</li>
+</ol>
+<p>必须明确：仅靠 Prompt 标签不能彻底防止 Prompt Injection。安全边界来自模型外的 Permission Policy、工具白名单、文件系统边界、网络策略和审批状态机。</p>
+<h3>5.4 跳数熔断</h3>
+<p>每条任务链携带：</p>
+<pre><code class="language-json">{
+  &quot;rootRunId&quot;: &quot;run_root_01&quot;,
+  &quot;parentRunId&quot;: &quot;run_parent_07&quot;,
+  &quot;depth&quot;: 3,
+  &quot;remainingHops&quot;: 5,
+  &quot;remainingBudget&quot;: {
+    &quot;tokens&quot;: 80000,
+    &quot;costUsd&quot;: 3.5,
+    &quot;wallTimeSeconds&quot;: 2400
+  }
+}
+</code></pre>
+<p>每创建一个子 Run：</p>
+<ul>
+<li><code>depth + 1</code>；</li>
+<li><code>remainingHops - 1</code>；</li>
+<li>子任务预算从父任务预算中预留；</li>
+<li>记录完整父子关系；</li>
+<li>计算 lineage fingerprint，检测 A → B → A 等重复链路。</li>
+</ul>
+<p>触发以下任一条件时进入 <code>FUSED</code>：</p>
+<ul>
+<li><code>remainingHops == 0</code>；</li>
+<li>总 Token、费用或时间预算耗尽；</li>
+<li>相同 lineage fingerprint 超过阈值；</li>
+<li>同一对象的失败重试超过阈值；</li>
+<li>同一 Root Run 的活动子任务数超过上限。</li>
+</ul>
+<p>熔断后停止继续派生任务，并通过 Channel Plugin 通知用户，而不是静默失败。</p>
+<hr />
+<h2>六、事件合并与并发控制</h2>
+<p>自动化系统经常会在短时间收到同一对象的多个变化。例如，同一个 Issue 连续收到三条评论，或一个服务一分钟内触发十次相同告警。</p>
+<p>Rule 可以声明合并策略：</p>
+<pre><code class="language-yaml">coalesce:
+  key: &quot;${source}:${subject.type}:${subject.id}&quot;
+  window: 30s
+  max_events: 100
+  strategy: append
+
+concurrency:
+  key: &quot;workspace:${dispatch.workspace}&quot;
+  limit: 1
+</code></pre>
+<p>设计规则：</p>
+<ul>
+<li>窗口内同 Key 事件合并成一个 Run；</li>
+<li>已经运行中的同 Key 任务不再并行修改相同工作区；</li>
+<li>新事件可以选择追加到当前 Run、排队为下一 Run 或取消旧 Run；</li>
+<li>合并后的 Run 保留全部原始 event_id，保证审计完整；</li>
+<li>告警类事件可按状态压缩，文本意见类事件默认追加而非覆盖。</li>
+</ul>
+<p>Scheduler 使用 Lease 防止 Runner 崩溃后任务永久卡住：</p>
+<ul>
+<li>Claim 时生成 <code>lease_token</code> 和 <code>lease_deadline</code>；</li>
+<li>Runner 定时续租，但续租不触发模型调用；</li>
+<li>租约过期后任务可重新排队；</li>
+<li>旧 Runner 的迟到结果因 lease token 失效而被拒绝；</li>
+<li>有副作用的 Effect 不随 Run Lease 自动重试，按独立 Effect 状态机处理。</li>
+</ul>
+<hr />
+<h2>七、万物皆插件</h2>
+<p>Livis Armor 提供六类插件。内置实现只负责开箱可用，不限制第三方扩展。</p>
+<h3>7.1 Event Source Plugin：负责叫醒系统</h3>
+<p>典型实现：</p>
+<ul>
+<li>Cron 定时任务；</li>
+<li>GitHub/GitLab Webhook；</li>
+<li>文件或目录监听；</li>
+<li>HTTP 健康检查；</li>
+<li>邮件、IM 和业务系统事件；</li>
+<li>没有推送能力的系统 Poller。</li>
+</ul>
+<p>Poller 在没有变化时直接结束，不创建 Run，也不唤醒 Agent。</p>
+<h3>7.2 Agent Runner Plugin：负责干活</h3>
+<p>Runner 分两种接入模式：</p>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>接口</th>
+<th>Harness 管理粒度</th>
+<th>适用对象</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Managed Agent</td>
+<td>Python <code>StepAgent</code> Protocol</td>
+<td>管理每一轮模型与工具调用</td>
+<td>新 Agent、精细评测</td>
+</tr>
+<tr>
+<td>Delegated Agent</td>
+<td>CLI/ACP/HTTP Runner</td>
+<td>管理整次任务、审批和结果</td>
+<td>Codex CLI、Claude Code、现有 Agent</td>
+</tr>
+</tbody>
+</table>
+<p>Delegated Runner 的最低约定很简单：接收 Task Bundle，最终返回一个 <code>ActionEnvelope</code>。</p>
+<pre><code class="language-json">{
+  &quot;protocolVersion&quot;: &quot;armor.runner/v1&quot;,
+  &quot;runId&quot;: &quot;run_01J...&quot;,
+  &quot;status&quot;: &quot;waiting_approval&quot;,
+  &quot;summary&quot;: &quot;变更已完成并通过测试，等待发布审批。&quot;,
+  &quot;actions&quot;: [
+    {
+      &quot;type&quot;: &quot;request_approval&quot;,
+      &quot;key&quot;: &quot;deploy-production&quot;,
+      &quot;title&quot;: &quot;是否发布到生产环境？&quot;,
+      &quot;effect&quot;: {
+        &quot;kind&quot;: &quot;delivery.deploy&quot;,
+        &quot;risk&quot;: &quot;high&quot;,
+        &quot;idempotencyKey&quot;: &quot;deploy:repo:commit_sha&quot;
+      }
+    }
+  ],
+  &quot;artifacts&quot;: []
+}
+</code></pre>
+<p>原生 Runner 直接返回结构化对象。无法修改的 CLI Agent 可以在最终输出中附带 <code>armor-action</code> fenced block，由插件解析；自然语言正文永远不能直接触发高风险动作。</p>
+<h3>7.3 Channel Plugin：负责找到用户</h3>
+<p>Channel 只提供：</p>
+<ul>
+<li>发送通知；</li>
+<li>展示审批选项；</li>
+<li>接收用户输入；</li>
+<li>更新卡片状态；</li>
+<li>将回复翻译成标准事件。</li>
+</ul>
+<p>桌面通知、飞书、Slack、Discord、邮件、企业微信都属于 Channel。审批是否合法由 Core 判断，Channel 不能伪造审批结果。</p>
+<h3>7.4 Tool / Runtime Plugin：负责接触外部世界</h3>
+<ul>
+<li>Python Function Tool；</li>
+<li>MCP Tool Provider；</li>
+<li>HTTP API Tool；</li>
+<li>Subprocess Runtime；</li>
+<li>Container Runtime；</li>
+<li>Remote Sandbox。</li>
+</ul>
+<p>工具必须声明 Effect 等级：</p>
+<pre><code class="language-text">read_only | idempotent_write | non_idempotent_write | destructive
+</code></pre>
+<p><code>non_idempotent_write</code> 和 <code>destructive</code> 默认要求审批。进程内 Python Tool 只适合可信代码，不构成安全沙箱。</p>
+<h3>7.5 Delivery Plugin：负责把结果送到生产环境</h3>
+<p>典型流程包括：</p>
+<ul>
+<li>创建分支和提交；</li>
+<li>发起 Pull Request；</li>
+<li>代码审查；</li>
+<li>等待 CI；</li>
+<li>合并；</li>
+<li>发布；</li>
+<li>线上验证；</li>
+<li>失败回滚。</li>
+</ul>
+<p>Delivery Plugin 必须只执行受信任主干中的发布规则。来自 PR 或外部事件的脚本不能自动获得宿主机执行权限。</p>
+<h3>7.6 Evaluator / Observer Plugin：负责度量与评测</h3>
+<ul>
+<li>Run 成功率、耗时、Token、费用和工具错误率；</li>
+<li>规则型 Grader；</li>
+<li>代码测试 Grader；</li>
+<li>LLM Judge；</li>
+<li>OpenTelemetry Exporter；</li>
+<li>JSON/CSV/HTML 报告。</li>
+</ul>
+<p>评测是旁路能力，不参与生产 Run 的权限决策。</p>
+<hr />
+<h2>八、插件协议</h2>
+<p>为了不把插件限制在 Python，提供两种一级协议和一种后续扩展。</p>
+<h3>8.1 Python In-process Plugin</h3>
+<p>适合可信、低延迟插件。通过 package metadata entry points 发现：</p>
+<pre><code class="language-toml">[project.entry-points.&quot;livis_armor.runners&quot;]
+codex = &quot;livis_codex:plugin&quot;
+
+[project.entry-points.&quot;livis_armor.channels&quot;]
+feishu = &quot;livis_feishu:plugin&quot;
+</code></pre>
+<h3>8.2 Executable Plugin</h3>
+<p>适合跨语言或需要进程隔离的插件。插件提供 Manifest：</p>
+<pre><code class="language-json">{
+  &quot;apiVersion&quot;: &quot;armor.plugin/v1&quot;,
+  &quot;kind&quot;: &quot;RunnerPlugin&quot;,
+  &quot;metadata&quot;: {
+    &quot;name&quot;: &quot;codex-cli&quot;,
+    &quot;version&quot;: &quot;0.1.0&quot;
+  },
+  &quot;command&quot;: [&quot;livis-codex-runner&quot;],
+  &quot;protocol&quot;: &quot;jsonl-stdio&quot;,
+  &quot;capabilities&quot;: {
+    &quot;resume&quot;: true,
+    &quot;streaming&quot;: true,
+    &quot;usage&quot;: true,
+    &quot;artifacts&quot;: true
+  }
+}
+</code></pre>
+<p>JSON Lines over stdin/stdout 只传控制消息，大文件走 Artifact URI。stderr 专门用于诊断日志。</p>
+<h3>8.3 Remote Plugin</h3>
+<p>后续通过 mTLS HTTP/gRPC 接入远程 Runner 或 Sandbox。Remote Plugin 不进入 v0.1 最小范围。</p>
+<h3>8.4 版本与热更新</h3>
+<ul>
+<li>Core 先读取 Manifest 并校验 <code>apiVersion</code>；</li>
+<li>每个 RunPlan 固定插件名称、版本和配置 hash；</li>
+<li>新插件版本只影响新 Run；</li>
+<li>运行中的 Run 使用原版本完成或进入迁移流程；</li>
+<li>插件加载失败被隔离，未引用该插件的其他任务仍可运行；</li>
+<li>“热插拔”指新任务无需重启即可发现新版本，不承诺强行卸载正在执行的进程内代码。</li>
+</ul>
+<hr />
+<h2>九、规则设计</h2>
+<p>规则是事件到 RunPlan 的纯函数输入，应当可版本化、可测试、可解释。</p>
+<pre><code class="language-yaml">schema_version: 1
+
+rules:
+  - id: github-issue-maintenance
+    version: 3
+    enabled: true
+
+    when:
+      source: github
+      type: issue.updated
+      labels_any: [agent-ready]
+
+    coalesce:
+      key: &quot;github:issue:${subject.id}&quot;
+      window: 30s
+      strategy: append
+
+    dispatch:
+      runner: codex-cli
+      workspace: /srv/repos/${repository.name}
+      skills: [issue-triage, code-change]
+      timeout: 30m
+
+    policy:
+      allowed_tools: [git.read, git.write, tests.run]
+      approval_required_for: [git.merge, delivery.deploy, fs.delete]
+      max_hops: 8
+      max_cost_usd: 5
+
+    concurrency:
+      key: &quot;repo:${repository.name}&quot;
+      limit: 1
+</code></pre>
+<p>规则引擎 v0.1 只支持声明式条件和模板，不允许任意 Python/JavaScript 表达式进入 Core。复杂判断由 Event Plugin 预处理成标签，或由独立 Policy Plugin 处理。</p>
+<p>每次匹配记录：</p>
+<ul>
+<li><code>rule_id</code> 和 <code>rule_version</code>；</li>
+<li>输入 event_id；</li>
+<li>命中的条件；</li>
+<li>计算出的 RunPlan；</li>
+<li>配置 hash；</li>
+<li>未匹配或拒绝原因。</li>
+</ul>
+<p>因此 <code>livis why &lt;run-id&gt;</code> 可以准确解释任务为什么开始、由哪条规则派发以及当时使用了什么权限。</p>
+<hr />
+<h2>十、统一事件模型</h2>
+<h3>10.1 Event Envelope</h3>
+<pre><code class="language-json">{
+  &quot;schemaVersion&quot;: &quot;armor.event/v1&quot;,
+  &quot;source&quot;: &quot;github&quot;,
+  &quot;externalId&quot;: &quot;github:issue:42:updated:1730736000&quot;,
+  &quot;type&quot;: &quot;issue.updated&quot;,
+  &quot;occurredAt&quot;: &quot;2026-11-11T02:00:00Z&quot;,
+  &quot;subject&quot;: {
+    &quot;type&quot;: &quot;issue&quot;,
+    &quot;id&quot;: &quot;42&quot;
+  },
+  &quot;actor&quot;: {
+    &quot;type&quot;: &quot;user&quot;,
+    &quot;id&quot;: &quot;octocat&quot;
+  },
+  &quot;trust&quot;: &quot;untrusted&quot;,
+  &quot;data&quot;: {
+    &quot;artifactUri&quot;: &quot;armor://artifacts/sha256/...&quot;
+  },
+  &quot;trace&quot;: {
+    &quot;rootRunId&quot;: null,
+    &quot;parentRunId&quot;: null,
+    &quot;remainingHops&quot;: 8
+  }
+}
+</code></pre>
+<p>幂等唯一键为 <code>(source, external_id)</code>。同一个外部事件重复投递时返回原内部 event_id，不创建第二个 Run。</p>
+<h3>10.2 领域对象</h3>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>作用</th>
+<th>关键字段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event</td>
+<td>外部或内部发生的事实</td>
+<td>source、external_id、type、subject、trust</td>
+</tr>
+<tr>
+<td>RuleSet</td>
+<td>事件路由规则的不可变版本</td>
+<td>rule_id、version、content_hash</td>
+</tr>
+<tr>
+<td>RunPlan</td>
+<td>规则计算后的执行计划</td>
+<td>runner、workspace、skills、policy、budget</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>一次执行实例</td>
+<td>run_id、root_run_id、parent_run_id、status</td>
+</tr>
+<tr>
+<td>Lease</td>
+<td>Runner 的任务租约</td>
+<td>lease_token、owner、deadline</td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td>挂起/恢复所需快照</td>
+<td>run_id、sequence、conversation_ref、state</td>
+</tr>
+<tr>
+<td>Approval</td>
+<td>人工决策请求</td>
+<td>approval_id、effect_id、status、expires_at</td>
+</tr>
+<tr>
+<td>Effect</td>
+<td>具有外部副作用的动作</td>
+<td>kind、risk、idempotency_key、status</td>
+</tr>
+<tr>
+<td>EventRecord</td>
+<td>不可变事件账本条目</td>
+<td>aggregate_id、sequence、event_type、payload</td>
+</tr>
+<tr>
+<td>Artifact</td>
+<td>大内容和二进制引用</td>
+<td>sha256、media_type、size、uri</td>
+</tr>
+<tr>
+<td>Projection</td>
+<td>为查询生成的当前状态</td>
+<td>run status、updated_at、summary</td>
+</tr>
+</tbody>
+</table>
+<h3>10.3 存储方案</h3>
+<p>v0.1 默认使用 SQLite WAL：</p>
+<ul>
+<li>无独立服务，适合本地和单机自动化；</li>
+<li>Python 标准库直接支持；</li>
+<li>事务可同时写 Event Ledger 与 Outbox；</li>
+<li>可通过备份单个数据库和 Artifact 目录迁移。</li>
+</ul>
+<p>建议逻辑表：</p>
+<ul>
+<li><code>event_record</code>：追加式事件账本；</li>
+<li><code>event_inbox</code>：外部事件幂等去重；</li>
+<li><code>run_projection</code>：Run 当前状态；</li>
+<li><code>task_queue</code>：可领取任务及 Lease；</li>
+<li><code>outbox_message</code>：待交付插件的消息；</li>
+<li><code>checkpoint_record</code>：恢复快照；</li>
+<li><code>approval_record</code>：审批当前状态；</li>
+<li><code>effect_record</code>：副作用执行状态；</li>
+<li><code>artifact_record</code>：Artifact 元数据；</li>
+<li><code>rule_version</code>：规则不可变版本。</li>
+</ul>
+<p>事件账本与规则版本不做逻辑删除。Projection 属于可重建数据。完整 DDL 在实现阶段根据 SQLite/PostgreSQL 两种后端分别设计，不能机械套用业务系统的软删除模板破坏事件不可变性。</p>
+<p>当出现以下条件时引入 PostgreSQL Store：</p>
+<ul>
+<li>多个 Core 实例同时写入；</li>
+<li>单机数据库成为吞吐瓶颈；</li>
+<li>需要高可用和在线备份；</li>
+<li>需要跨节点 Lease 和事务竞争控制。</li>
+</ul>
+<hr />
+<h2>十一、Run 状态机</h2>
+<div class="diagram"><div class="mermaid">stateDiagram-v2
+    [*] --&gt; RECEIVED
+    RECEIVED --&gt; COALESCING: merge window
+    RECEIVED --&gt; PLANNED: rule matched
+    COALESCING --&gt; PLANNED: window closed
+    PLANNED --&gt; QUEUED
+    QUEUED --&gt; CLAIMED: lease acquired
+    CLAIMED --&gt; RUNNING
+    RUNNING --&gt; WAITING_APPROVAL: approval required
+    RUNNING --&gt; WAITING_INPUT: user input required
+    RUNNING --&gt; SCHEDULED: wake later
+    RUNNING --&gt; SUCCEEDED: completed
+    RUNNING --&gt; FAILED: non-recoverable error
+    RUNNING --&gt; FUSED: hops or budget exhausted
+    RUNNING --&gt; CANCELLED
+    WAITING_APPROVAL --&gt; QUEUED: approved / rejected handling
+    WAITING_INPUT --&gt; QUEUED: input received
+    SCHEDULED --&gt; QUEUED: wake event
+    CLAIMED --&gt; QUEUED: lease expired before effect
+    SUCCEEDED --&gt; [*]
+    FAILED --&gt; [*]
+    FUSED --&gt; [*]
+    CANCELLED --&gt; [*]
+</div></div>
+<p>状态转换只接受 Event，不接受直接数据库更新。<code>WAITING_APPROVAL</code>、<code>WAITING_INPUT</code> 和 <code>SCHEDULED</code> 都是零运行资源状态。</p>
+<p>Runner 失败不一定使 Run 立即失败：</p>
+<ul>
+<li>无副作用、可重试错误：按 Retry Policy 重新排队；</li>
+<li>Effect 已开始但结果未知：进入人工对账；</li>
+<li>Agent 返回工具错误：可以作为观察结果继续推理；</li>
+<li>连续失败超过阈值：进入 <code>FAILED</code>；</li>
+<li>预算或跳数耗尽：进入 <code>FUSED</code>。</li>
+</ul>
+<hr />
+<h2>十二、核心接口</h2>
+<h3>12.1 SDK Protocol</h3>
+<pre><code class="language-python">from collections.abc import AsyncIterator
+from typing import Protocol
+
+
+class EventSourcePlugin(Protocol):
+    def events(self) -&gt; AsyncIterator[&quot;EventEnvelope&quot;]: ...
+
+
+class AgentRunnerPlugin(Protocol):
+    async def run(self, bundle: &quot;TaskBundle&quot;) -&gt; &quot;ActionEnvelope&quot;: ...
+    async def resume(self, bundle: &quot;ResumeBundle&quot;) -&gt; &quot;ActionEnvelope&quot;: ...
+
+
+class ChannelPlugin(Protocol):
+    async def publish(self, message: &quot;ChannelMessage&quot;) -&gt; &quot;DeliveryReceipt&quot;: ...
+
+
+class EffectPlugin(Protocol):
+    async def execute(self, effect: &quot;EffectRequest&quot;) -&gt; &quot;EffectResult&quot;: ...
+    async def reconcile(self, effect: &quot;EffectRequest&quot;) -&gt; &quot;EffectResult&quot;: ...
+
+
+class EventStore(Protocol):
+    async def append(self, event: &quot;EventRecord&quot;, expected_sequence: int) -&gt; None: ...
+    def read(self, aggregate_id: str, after: int = 0) -&gt; AsyncIterator[&quot;EventRecord&quot;]: ...
+</code></pre>
+<h3>12.2 CLI</h3>
+<pre><code class="language-text">livis start                         # 启动本地 Core
+livis emit &lt;event.json&gt;             # 投递事件
+livis run &lt;task.md&gt;                 # 创建一次人工任务
+livis list [--status ...]           # 查询 Run
+livis inspect &lt;run-id&gt;              # 查看当前状态
+livis why &lt;run-id&gt;                  # 解释触发、路由和执行链
+livis approve &lt;approval-id&gt;         # 本地审批
+livis cancel &lt;run-id&gt;               # 取消任务
+livis replay &lt;run-id&gt; --mode display|simulate
+livis plugins list|doctor
+livis rules validate|test
+livis eval &lt;suite.yaml&gt;
+</code></pre>
+<p><code>simulate</code> 重放只能使用历史结果或 Fake Plugin，不能重新执行真实 Effect。</p>
+<h3>12.3 可选 HTTP API</h3>
+<p>HTTP Adapter 是插件，不属于 Core 强依赖。</p>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>URI</th>
+<th>用途</th>
+<th>成功状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/events</code></td>
+<td>投递标准事件</td>
+<td>202 / 重复时 200</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/runs/{runId}</code></td>
+<td>查询 Run</td>
+<td>200</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/runs/{runId}/events</code></td>
+<td>分页查询事件</td>
+<td>200</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/approvals/{approvalId}/decisions</code></td>
+<td>提交审批决定</td>
+<td>201</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/v1/runs/{runId}/cancellations</code></td>
+<td>请求取消</td>
+<td>201</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/v1/plugins</code></td>
+<td>查询插件及健康状态</td>
+<td>200</td>
+</tr>
+</tbody>
+</table>
+<p>投递事件：</p>
+<pre><code class="language-http">POST /api/v1/events
+Idempotency-Key: github:issue:42:updated:1730736000
+Content-Type: application/json
+</code></pre>
+<pre><code class="language-json">{
+  &quot;schemaVersion&quot;: &quot;armor.event/v1&quot;,
+  &quot;source&quot;: &quot;github&quot;,
+  &quot;externalId&quot;: &quot;github:issue:42:updated:1730736000&quot;,
+  &quot;type&quot;: &quot;issue.updated&quot;,
+  &quot;occurredAt&quot;: &quot;2026-11-11T02:00:00Z&quot;,
+  &quot;subject&quot;: {&quot;type&quot;: &quot;issue&quot;, &quot;id&quot;: &quot;42&quot;},
+  &quot;trust&quot;: &quot;untrusted&quot;,
+  &quot;data&quot;: {&quot;artifactUri&quot;: &quot;armor://artifacts/sha256/...&quot;}
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;code&quot;: 202,
+  &quot;message&quot;: &quot;accepted&quot;,
+  &quot;data&quot;: {
+    &quot;eventId&quot;: &quot;evt_01J...&quot;,
+    &quot;statusUrl&quot;: &quot;/api/v1/events/evt_01J...&quot;
+  },
+  &quot;traceId&quot;: &quot;tr_01J...&quot;
+}
+</code></pre>
+<p>审批决定：</p>
+<pre><code class="language-json">{
+  &quot;decision&quot;: &quot;approved&quot;,
+  &quot;selectedOption&quot;: &quot;deploy&quot;,
+  &quot;comment&quot;: &quot;允许发布 commit abc123&quot;,
+  &quot;expectedEffectHash&quot;: &quot;sha256:...&quot;
+}
+</code></pre>
+<p>若审批已处理或 Effect 内容发生变化，返回 <code>409 Conflict</code>，防止旧卡片批准新动作。</p>
+<hr />
+<h2>十三、部署模型</h2>
+<h3>13.1 本地单机模式</h3>
+<pre><code class="language-text">livis-core
+├── SQLite WAL
+├── Artifact Directory
+├── Local Runner Processes
+└── Desktop / CLI Channel
+</code></pre>
+<p>适合个人自动化、开发环境和 CI。v0.1 以此为默认。</p>
+<h3>13.2 单机服务模式</h3>
+<pre><code class="language-text">Webhook / Cron -&gt; livis-core -&gt; Runner Pool
+                         ├── Channel Plugins
+                         ├── Delivery Plugins
+                         └── SQLite / PostgreSQL
+</code></pre>
+<p>适合团队共享一台自动化主机。</p>
+<h3>13.3 分布式模式</h3>
+<p>后续将 Core API、Scheduler、Runner Worker、PostgreSQL 和对象存储分离。RunPlan 和 Event Protocol 不变，部署升级不要求重写插件。</p>
+<hr />
+<h2>十四、安全设计</h2>
+<h3>14.1 权限原则</h3>
+<ul>
+<li>默认拒绝；</li>
+<li>每条 Rule 显式声明可见工具；</li>
+<li>Runner 身份、工作目录、网络范围和 Secret 独立配置；</li>
+<li>高风险 Effect 需要外部 Policy 明确批准；</li>
+<li>审批只批准内容 hash 固定的 Effect；</li>
+<li>子 Run 权限不能超过父 Run；</li>
+<li>插件只能读取声明的 SecretRef，不能枚举全部 Secret。</li>
+</ul>
+<h3>14.2 Runtime 隔离</h3>
+<table>
+<thead>
+<tr>
+<th>Runtime</th>
+<th>安全边界</th>
+<th>使用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>In-process</td>
+<td>无</td>
+<td>可信纯函数、测试</td>
+</tr>
+<tr>
+<td>Subprocess</td>
+<td>进程/环境/目录</td>
+<td>CLI Agent、可信脚本</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>文件系统、网络、CPU、内存、PID</td>
+<td>不可信代码与生产任务</td>
+</tr>
+<tr>
+<td>Remote Sandbox</td>
+<td>由远端平台提供</td>
+<td>团队级隔离和弹性执行</td>
+</tr>
+</tbody>
+</table>
+<p>线程、virtualenv 和 Python import 不构成安全沙箱。</p>
+<p>Container 默认：非 root、只读根文件系统、临时工作区、网络 deny-by-default、资源限额和执行 deadline。</p>
+<h3>14.3 数据安全</h3>
+<ul>
+<li>Secret 使用引用，不进入 RunPlan 明文、事件、日志和报告；</li>
+<li>Prompt、工具参数和结果支持 full/redacted/metadata-only 三种采集策略；</li>
+<li>外部 Payload 默认 <code>untrusted</code>；</li>
+<li>Artifact 下载限制协议、大小、MIME、hash 和解压路径；</li>
+<li>路径权限基于 <code>realpath</code> 校验，防止 <code>..</code> 和符号链接逃逸；</li>
+<li>网络工具阻止访问本机和云元数据地址，按域名/IP allowlist 放行；</li>
+<li>所有审批和外部回调验签并防重放。</li>
+</ul>
+<hr />
+<h2>十五、可观测性与评测</h2>
+<p>Event Ledger 负责解释“发生了什么”，OpenTelemetry 负责观察“哪里慢、哪里错”。</p>
+<p>推荐 Span：</p>
+<pre><code class="language-text">event.ingest
+└── run.lifecycle
+    ├── rule.evaluate
+    ├── runner.execute
+    │   ├── model.request
+    │   └── tool.call
+    ├── approval.wait
+    └── effect.execute
+</code></pre>
+<p>关键指标：</p>
+<ul>
+<li><code>events_received_total{source,type,outcome}</code>；</li>
+<li><code>events_deduplicated_total{source}</code>；</li>
+<li><code>runs_total{status,runner,rule}</code>；</li>
+<li><code>run_duration_seconds{runner,rule}</code>；</li>
+<li><code>queue_wait_seconds{runner}</code>；</li>
+<li><code>approvals_total{decision,risk}</code>；</li>
+<li><code>approval_wait_seconds{channel}</code>；</li>
+<li><code>effects_total{kind,status}</code>；</li>
+<li><code>runner_tokens_total{runner,direction}</code>；</li>
+<li><code>runner_cost_total{runner}</code>；</li>
+<li><code>fused_runs_total{reason}</code>。</li>
+</ul>
+<p>禁止将 <code>run_id</code>、用户输入、完整 URL 等高基数或敏感信息作为 Metric 标签。</p>
+<p>评测分为：</p>
+<ul>
+<li>运行指标：时间、步骤、Token、费用、重试和人工介入率；</li>
+<li>规则 Grader：Schema、文件、测试结果和 exact/regex；</li>
+<li>模型 Grader：质量、相关性和安全性；</li>
+<li>自动化指标：无人干预完成率、平均审批次数、恢复成功率、重复副作用数。</li>
+</ul>
+<hr />
+<h2>十六、DFX</h2>
+<h3>16.1 可靠性</h3>
+<table>
+<thead>
+<tr>
+<th>目标</th>
+<th>设计措施</th>
+<th>验证方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已确认事件不丢失</td>
+<td>先写 Event Ledger 后 ACK</td>
+<td>进程 Kill、断电模拟</td>
+</tr>
+<tr>
+<td>不静默重复写操作</td>
+<td>Effect 状态机、幂等键、UNKNOWN 对账</td>
+<td>网络断开故障注入</td>
+</tr>
+<tr>
+<td>挂起任务可恢复</td>
+<td>Checkpoint + 固定插件版本</td>
+<td>跨天审批恢复测试</td>
+</tr>
+<tr>
+<td>Runner 崩溃可重派</td>
+<td>Lease + 迟到结果拒绝</td>
+<td>强杀 Runner</td>
+</tr>
+<tr>
+<td>循环能止损</td>
+<td>hop、预算、lineage 熔断</td>
+<td>A/B Agent 循环测试</td>
+</tr>
+</tbody>
+</table>
+<h3>16.2 可扩展性</h3>
+<ul>
+<li>Core 无厂商依赖；</li>
+<li>插件支持 Python 与任意语言可执行程序；</li>
+<li>Store、Clock、ID、Runner、Channel 和 Effect 面向 Protocol；</li>
+<li>事件按 Aggregate 分区；</li>
+<li>单机到分布式保持协议一致；</li>
+<li>新插件不修改核心状态机。</li>
+</ul>
+<h3>16.3 可维护性</h3>
+<ul>
+<li>Core 标准库优先；</li>
+<li>Contracts 单独版本化；</li>
+<li>ADR 记录核心决策；</li>
+<li>每类插件提供 Contract Test Kit；</li>
+<li>实验能力进入 <code>experimental</code> 命名空间；</li>
+<li>Schema 至少兼容当前与前一主版本。</li>
+</ul>
+<h3>16.4 可测试性</h3>
+<table>
+<thead>
+<tr>
+<th>测试</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reducer 单元测试</td>
+<td>每个状态转换和非法转换</td>
+</tr>
+<tr>
+<td>Determinism 测试</td>
+<td>固定输入产生固定 RunPlan/事件</td>
+</tr>
+<tr>
+<td>Property Test</td>
+<td>sequence 单调、终态互斥、预算不为负</td>
+</tr>
+<tr>
+<td>Contract Test</td>
+<td>Runner/Channel/Store/Effect 插件</td>
+</tr>
+<tr>
+<td>Golden Replay</td>
+<td>固定事件流重建固定 Projection</td>
+</tr>
+<tr>
+<td>Fault Injection</td>
+<td>写盘失败、429、进程退出、租约过期、网络中断</td>
+</tr>
+<tr>
+<td>Security Test</td>
+<td>Prompt Injection、路径逃逸、SSRF、审批重放</td>
+</tr>
+<tr>
+<td>E2E</td>
+<td>Cron → Agent → Approval → Resume → Delivery</td>
+</tr>
+</tbody>
+</table>
+<h3>16.5 性能目标</h3>
+<ul>
+<li>Core 冷启动目标 &lt; 300 ms；</li>
+<li>单事件路由 P95 &lt; 10 ms，不含插件 I/O；</li>
+<li>单机 1,000 个挂起 Run 不持有 Runner 进程；</li>
+<li>100 个并发 Fake Run 稳定执行；</li>
+<li>单 EventRecord 建议不超过 256 KiB，大内容转 Artifact；</li>
+<li>所有队列有界，超限产生背压和告警。</li>
+</ul>
+<hr />
+<h2>十七、工程结构</h2>
+<pre><code class="language-text">livis-armor/
+├── pyproject.toml
+├── src/livis_armor/
+│   ├── contracts/          # 稳定协议、Envelope、版本
+│   ├── core/               # Inbox、Rules、Scheduler、FSM、Reducer
+│   ├── ledger/             # Event Store、Projection、Snapshot
+│   ├── queue/              # Task Queue、Lease、Concurrency Key
+│   ├── effects/            # Effect 状态机、Outbox、Reconcile
+│   ├── approvals/          # 审批与恢复
+│   ├── artifacts/          # 内容寻址 Artifact Store
+│   ├── plugins/            # Manifest、发现、Host、Contract Test
+│   ├── sdk/                # Managed Agent SDK
+│   ├── evaluation/         # Suite、Grader、Report
+│   └── cli/                # CLI Facade
+├── plugins/
+│   ├── event-cron/
+│   ├── runner-command/
+│   ├── channel-desktop/
+│   ├── tool-mcp/
+│   └── observer-otel/
+├── examples/
+│   ├── scheduled-report/
+│   ├── approval-resume/
+│   └── github-maintenance/
+├── tests/
+│   ├── unit/
+│   ├── property/
+│   ├── contract/
+│   ├── replay/
+│   ├── security/
+│   └── e2e/
+└── docs/
+</code></pre>
+<p>v0.1 可以先作为一个 Python distribution 发布，通过 extras 隔离可选依赖；协议和目录边界从第一天建立，生态成熟后再拆包。</p>
+<hr />
+<h2>十八、实施路线</h2>
+<h3>M0：确定性内核骨架</h3>
+<p>交付：</p>
+<ul>
+<li>Contracts；</li>
+<li>Event Ledger；</li>
+<li>Reducer 与 Run 状态机；</li>
+<li>RuleSet 与 RunPlan；</li>
+<li>Fake Clock/ID/Store；</li>
+<li>架构边界测试。</li>
+</ul>
+<p>完成标准：同一输入可生成字节一致的计划和事件序列。</p>
+<h3>M1：最小自动化闭环</h3>
+<p>交付：</p>
+<ul>
+<li>CLI/SDK Event Source；</li>
+<li>Command Runner；</li>
+<li>Scheduler、Lease、Concurrency Key；</li>
+<li>Console/Desktop Channel；</li>
+<li>SQLite WAL Store；</li>
+<li><code>run/list/inspect/why</code> CLI。</li>
+</ul>
+<p>完成标准：一个本地事件可以触发任意命令行 Agent 并记录完整结果。</p>
+<h3>M2：审批与恢复</h3>
+<p>交付：</p>
+<ul>
+<li>ActionEnvelope；</li>
+<li>Approval/Checkpoint；</li>
+<li>零消耗挂起；</li>
+<li>Resume Runner；</li>
+<li>Outbox 与 Effect 状态机。</li>
+</ul>
+<p>完成标准：任务挂起 24 小时后可继续，期间没有 Runner 进程和模型轮询。</p>
+<h3>M3：安全与插件生态</h3>
+<p>交付：</p>
+<ul>
+<li>Plugin Manifest；</li>
+<li>Python entry point 和 JSONL executable host；</li>
+<li>指令/数据隔离；</li>
+<li>Subprocess Runtime；</li>
+<li>MCP Tool Plugin；</li>
+<li>Contract Test Kit。</li>
+</ul>
+<p>完成标准：第三方插件不修改 Core 即可安装和运行。</p>
+<h3>M4：评测与生产化</h3>
+<p>交付：</p>
+<ul>
+<li>Suite/Evaluator；</li>
+<li>OTel；</li>
+<li>HTTP Adapter；</li>
+<li>PostgreSQL Store；</li>
+<li>Container Runtime；</li>
+<li>Channel/Delivery 插件样例。</li>
+</ul>
+<p>完成标准：同一套 Run Protocol 可在 CI 和团队服务模式运行。</p>
+<h3>v0.1 建议范围</h3>
+<p>只承诺：</p>
+<ul>
+<li>Python 3.11+ 标准库 Core；</li>
+<li>SQLite Store；</li>
+<li>CLI/SDK Event Source；</li>
+<li>声明式 Rule；</li>
+<li>Command Runner；</li>
+<li>Console/Desktop Channel；</li>
+<li>Event Ledger、Lease、Checkpoint；</li>
+<li>max hops / timeout / retries / concurrency；</li>
+<li><code>emit/run/list/inspect/why/replay</code>；</li>
+<li>Fake Plugin 和 Contract Test Kit。</li>
+</ul>
+<p>飞书、GitHub、MCP、Container、PostgreSQL 和复杂评测作为 v0.2 插件进入。</p>
+<hr />
+<h2>十九、验收标准</h2>
+<ul>
+<li>[ ] 任意标准事件可以通过 Rule 派给指定 Runner；</li>
+<li>[ ] 相同外部事件重复投递只创建一次；</li>
+<li>[ ] 同一资源的多个事件可以合并，且保留原始事件引用；</li>
+<li>[ ] 相同工作区不会被两个默认互斥 Run 同时修改；</li>
+<li>[ ] Core 不包含具体模型、渠道和第三方业务调用；</li>
+<li>[ ] Runner 崩溃后 Lease 可恢复，迟到结果被拒绝；</li>
+<li>[ ] 等待审批时不保留 Runner 进程，不触发模型轮询；</li>
+<li>[ ] 审批后可从 Checkpoint 恢复；</li>
+<li>[ ] Effect 结果未知时不会自动重复写入；</li>
+<li>[ ] Prompt 中的外部文本无法改变 Policy 和审批状态；</li>
+<li>[ ] 子任务超过 hop/预算后自动熔断并通知；</li>
+<li>[ ] <code>why</code> 可以解释触发事件、规则版本、Runner、审批和最终结果；</li>
+<li>[ ] Projection 删除后可以从 Event Ledger 重建；</li>
+<li>[ ] 第三方可执行插件无需 Python SDK 即可接入；</li>
+<li>[ ] 最小 E2E 覆盖事件 → Agent → 审批 → 恢复 → 完成。</li>
+</ul>
+<hr />
+<h2>二十、参考文档思路如何落到本方案</h2>
+<table>
+<thead>
+<tr>
+<th>参考思路</th>
+<th>Livis Armor 落地方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>极小内核</td>
+<td>Core 只做事件、规则、派发、记账</td>
+</tr>
+<tr>
+<td>内核不外连</td>
+<td>所有网络与厂商能力在插件侧</td>
+</tr>
+<tr>
+<td>万物皆事件</td>
+<td>外部变化、审批、定时唤醒和子任务统一为 Event</td>
+</tr>
+<tr>
+<td>万物皆插件</td>
+<td>Event、Runner、Channel、Tool、Delivery、Evaluator 六类插件</td>
+</tr>
+<tr>
+<td>挂起零消耗</td>
+<td>Checkpoint + WAITING 状态 + 新事件恢复</td>
+</tr>
+<tr>
+<td>事件溯源</td>
+<td>Append-only Ledger + Projection + Outbox</td>
+</tr>
+<tr>
+<td>指令数据分离</td>
+<td>Trust 分区 + 外部 Policy 强制执行</td>
+</tr>
+<tr>
+<td>跳数熔断</td>
+<td>remaining_hops + lineage + 全链路预算</td>
+</tr>
+<tr>
+<td>同类事件合并</td>
+<td>coalesce key/window + concurrency key</td>
+</tr>
+<tr>
+<td>人工拍板</td>
+<td>Approval Effect hash + Channel 回调事件</td>
+</tr>
+</tbody>
+</table>
+<p>本方案没有复制参考项目的具体实现，而是保留其有效架构原则，并补充了通用 Harness 所需的 Runner 双模式、Effect 一致性、跨语言插件、评测、Runtime 隔离和演进路径。</p>
+<hr />
+<h2>二十一、待评审决策</h2>
+<p>进入实现前建议确认五项：</p>
+<ol>
+<li>是否接受 <strong>Python 3.11+ 标准库 Core</strong>；</li>
+<li>是否接受 <strong>SQLite 作为 v0.1 的权威 Event Ledger</strong>；</li>
+<li>是否接受 <strong>Core 与 Agent Loop 分层，Agent 以 Runner 插件存在</strong>；</li>
+<li>是否接受 <strong>at-least-once + 幂等 Effect</strong>，而不是承诺不现实的跨系统 exactly-once；</li>
+<li>是否接受 <strong>v0.1 先做本地单机自动化闭环</strong>，飞书/GitHub/MCP 等以 v0.2 插件扩展。</li>
+</ol>
+<p>这五项确认后，即可从 M0 开始实现。</p>
+<hr />
+<h2>二十二、方案评审记录</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>评审时间</td>
+<td>待定</td>
+</tr>
+<tr>
+<td>评审人</td>
+<td>待定</td>
+</tr>
+<tr>
+<td>评审结论</td>
+<td>待评审</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>序号</th>
+<th>评审意见</th>
+<th>处理结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>待补充</td>
+<td>待补充</td>
+</tr>
+</tbody>
+</table>
+
+<div class="footer">Livis Armor · Agent Automation Harness · Technical Design v2.0</div>
+</main>
+<script>
+document.querySelectorAll('table').forEach((table)=>{const wrap=document.createElement('div');wrap.className='table-wrap';table.parentNode.insertBefore(wrap,table);wrap.appendChild(table)});
+document.querySelectorAll('li').forEach((li)=>{if(/^\[[ xX]\]/.test(li.textContent.trim()))li.parentElement.classList.add('checklist')});
+</script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.esm.min.mjs';
+const dark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({startOnLoad:true,theme:dark?'dark':'default',securityLevel:'strict',fontFamily:'PingFang SC, Microsoft YaHei, sans-serif'});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "armor.event/v1",
+  "source": "local",
+  "externalId": "example-001",
+  "type": "task.requested",
+  "occurredAt": "2026-11-11T08:00:00.000Z",
+  "subject": {"type": "task", "id": "getting-started"},
+  "actor": {"type": "user", "id": "operator"},
+  "trust": "trusted",
+  "labels": ["example"],
+  "data": {"text": "Inspect the harness and return a concise status."}
+}

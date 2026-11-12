@@ -1,0 +1,41 @@
+{
+  "runners": {
+    "echo": {
+      "kind": "command",
+      "command": ["python3", "examples/echo_runner.py"]
+    }
+  },
+  "rules": [
+    {
+      "id": "local-task",
+      "version": 1,
+      "enabled": true,
+      "priority": 50,
+      "when": {
+        "source": "local",
+        "type": "task.requested",
+        "subject_type": "task"
+      },
+      "dispatch": {
+        "runner": "echo",
+        "timeout": "30s"
+      },
+      "policy": {
+        "allowed_tools": [],
+        "approval_required_for": ["idempotent_write", "non_idempotent_write", "destructive"]
+      },
+      "budget": {
+        "max_hops": 8,
+        "max_attempts": 3,
+        "timeout_seconds": 30
+      },
+      "coalesce": {
+        "key": "local:${subject.id}",
+        "window": "0s"
+      },
+      "concurrency": {
+        "key": "runner:echo"
+      }
+    }
+  ]
+}

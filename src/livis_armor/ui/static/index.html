@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9f8fb">
+  <title>Livis Armor · Command Nexus</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient-grid"></div>
+  <div class="energy-wash energy-wash-a"></div>
+  <div class="energy-wash energy-wash-b"></div>
+
+  <div class="app-shell">
+    <aside class="sidebar glass-panel">
+      <a class="brand" href="#overview" aria-label="Livis Armor home">
+        <span class="brand-mark"><span></span><i></i></span>
+        <span><strong>LIVIS</strong><small>ARMOR NEXUS</small></span>
+      </a>
+
+      <nav class="nav-stack" aria-label="Primary navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌾</span><span>态势中心</span><i></i></button>
+        <button class="nav-item" data-view="runs"><span class="nav-icon">◫</span><span>运行矩阵</span><i></i></button>
+        <button class="nav-item" data-view="ledger"><span class="nav-icon">≋</span><span>事件账本</span><i></i></button>
+        <button class="nav-item" data-view="plugins"><span class="nav-icon">◇</span><span>插件网络</span><i></i></button>
+      </nav>
+
+      <div class="sidebar-status">
+        <div class="micro-label">SYSTEM CORE</div>
+        <div class="core-health"><span class="live-dot"></span><strong>ONLINE</strong><small id="coreVersion">v0.1.0</small></div>
+        <div class="signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </aside>
+
+    <main class="main-stage">
+      <header class="topbar">
+        <div>
+          <div class="micro-label">AUTONOMOUS OPERATIONS / <span id="viewCode">OVERVIEW</span></div>
+          <h1 id="viewTitle">态势中心</h1>
+        </div>
+        <div class="top-actions">
+          <div class="clock-block"><small>LOCAL TIME · CST</small><strong id="liveClock">00:00:00</strong></div>
+          <button class="icon-button" id="pauseButton" title="暂停实时刷新" aria-label="暂停实时刷新">Ⅱ</button>
+          <button class="primary-button" id="demoButton"><span>＋</span> 启动演示任务</button>
+        </div>
+      </header>
+
+      <section class="view active" id="view-overview">
+        <div class="stat-grid">
+          <article class="stat-card glass-panel accent-cyan">
+            <div class="stat-orb"><span></span></div>
+            <div><small>ACTIVE RUNS</small><strong id="activeRuns">0</strong><p>当前执行单元</p></div>
+            <span class="trend up">LIVE</span>
+          </article>
+          <article class="stat-card glass-panel accent-blue">
+            <div class="stat-orb"><span></span></div>
+            <div><small>EVENT LEDGER</small><strong id="eventCount">0</strong><p>不可变事件记录</p></div>
+            <span class="trend">SYNC</span>
+          </article>
+          <article class="stat-card glass-panel accent-violet">
+            <div class="stat-orb"><span></span></div>
+            <div><small>AWAITING INPUT</small><strong id="pendingApprovals">0</strong><p>待人工决策</p></div>
+            <span class="trend warn">HITL</span>
+          </article>
+          <article class="stat-card glass-panel accent-green">
+            <div class="stat-orb"><span></span></div>
+            <div><small>RUNNERS</small><strong id="runnerCount">0</strong><p>可用执行适配器</p></div>
+            <span class="trend up">READY</span>
+          </article>
+        </div>
+
+        <div class="overview-grid">
+          <article class="nexus-card glass-panel">
+            <header class="panel-heading"><div><small>CORE TOPOLOGY</small><h2>Armor Core 实时拓扑</h2></div><span class="live-chip"><i></i> LIVE</span></header>
+            <div class="nexus-visual" aria-label="Live system core visualization">
+              <div class="orbit orbit-outer"><span class="satellite sat-a"></span><span class="satellite sat-b"></span></div>
+              <div class="orbit orbit-mid"><span class="satellite sat-c"></span></div>
+              <div class="orbit orbit-inner"></div>
+              <div class="core-reactor">
+                <div class="reactor-rings"><i></i><i></i><i></i></div>
+                <strong>CORE</strong><small>DETERMINISTIC</small>
+              </div>
+              <div class="node-label node-events"><i></i><span>EVENTS<small id="nodeEvents">0 RECEIVED</small></span></div>
+              <div class="node-label node-runners"><i></i><span>RUNNERS<small id="nodeRunners">0 READY</small></span></div>
+              <div class="node-label node-ledger"><i></i><span>LEDGER<small>WAL SYNCED</small></span></div>
+              <div class="node-label node-policy"><i></i><span>POLICY<small>GUARD ACTIVE</small></span></div>
+            </div>
+            <footer class="nexus-footer"><span><i></i> EVENT INTAKE</span><span><i></i> ROUTING MATRIX</span><span><i></i> EFFECT GUARD</span></footer>
+          </article>
+
+          <article class="stream-card glass-panel">
+            <header class="panel-heading"><div><small>EVENT STREAM</small><h2>实时事件流</h2></div><button class="text-button" data-view-link="ledger">查看全部 →</button></header>
+            <div class="event-stream" id="eventStream"><div class="empty-state compact">等待事件信号…</div></div>
+          </article>
+        </div>
+
+        <div class="lower-grid">
+          <article class="runs-card glass-panel">
+            <header class="panel-heading"><div><small>RUN MATRIX</small><h2>最近运行</h2></div><button class="text-button" data-view-link="runs">进入矩阵 →</button></header>
+            <div class="run-list" id="recentRuns"><div class="empty-state">尚无运行记录</div></div>
+          </article>
+          <article class="approval-card glass-panel">
+            <header class="panel-heading"><div><small>HUMAN GATE</small><h2>待决策请求</h2></div><span class="count-badge" id="approvalBadge">0</span></header>
+            <div class="approval-list" id="approvalList"><div class="empty-state">没有等待中的审批</div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-runs">
+        <article class="full-card glass-panel">
+          <header class="panel-heading"><div><small>EXECUTION UNITS</small><h2>运行矩阵</h2></div><div class="filter-chips" id="runFilters"><button class="active" data-status="all">全部</button><button data-status="running">执行中</button><button data-status="waiting_approval">待审批</button><button data-status="succeeded">已完成</button><button data-status="failed">异常</button></div></header>
+          <div class="run-table-wrap"><table class="run-table"><thead><tr><th>RUN ID</th><th>状态</th><th>Runner</th><th>规则</th><th>更新时间</th><th></th></tr></thead><tbody id="runTableBody"></tbody></table></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-ledger">
+        <article class="full-card glass-panel">
+          <header class="panel-heading ledger-heading">
+            <div><small>IMMUTABLE HISTORY</small><h2>全局事件账本</h2><p id="ledgerSummary">正在同步所有任务事件…</p></div>
+            <span class="live-chip"><i></i> APPEND ONLY</span>
+          </header>
+          <div class="ledger-toolbar" aria-label="事件账本筛选器">
+            <label><span>任务范围</span><select id="ledgerRunFilter"><option value="all">全部任务</option></select></label>
+            <label><span>事件类型</span><select id="ledgerEventFilter"><option value="all">全部事件</option></select></label>
+            <button id="ledgerReset" class="text-button" type="button">重置筛选</button>
+          </div>
+          <div class="ledger-groups" id="ledgerGroups"><div class="empty-state">等待事件同步…</div></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-plugins">
+        <div class="plugin-hero glass-panel">
+          <div><small>PLUGIN CONSTELLATION</small><h2>执行能力星图</h2><p>模型、通道、工具和外部系统都被隔离在确定性内核之外。</p></div>
+          <div class="plugin-score"><strong id="pluginScore">0</strong><span>CONNECTED<br>ADAPTERS</span></div>
+        </div>
+        <div class="plugin-grid" id="pluginGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <aside class="detail-drawer" id="detailDrawer" aria-hidden="true">
+    <button class="drawer-close" id="drawerClose" aria-label="关闭详情">×</button>
+    <div class="drawer-content" id="drawerContent"></div>
+  </aside>
+  <div class="drawer-scrim" id="drawerScrim"></div>
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
+
