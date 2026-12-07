@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,8 +10,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from livis_armor.contracts.errors import ArmorError, NotFoundError
+from livis_armor.contracts.errors import (
+    ArmorError,
+    NotFoundError,
+    ValidationError,
+    WebhookSignatureError,
+)
+from livis_armor.contracts.models import EventEnvelope
 from livis_armor.core.application import ArmorApplication, _run_to_dict
+from livis_armor.core.clock import isoformat
+from livis_armor.integrations.webhooks import event_from_webhook
 
 _STATIC = Path(__file__).with_name("static")
 
@@ -50,7 +59,35 @@ def make_handler(application: ArmorApplication) -> type[BaseHTTPRequestHandler]:
         def do_POST(self) -> None:  # noqa: N802
             path = urlparse(self.path).path
             try:
-                if path.startswith("/api/v1/approvals/") and path.endswith("/decisions"):
+                if path == "/api/v1/events":
+                    body = self._body()
+                    result = application.emit(EventEnvelope.from_dict(body))
+                    self._json(_emit_result(result), HTTPStatus.ACCEPTED)
+                elif path == "/api/v1/runs":
+                    body = self._body()
+                    result = application.create_manual_run(
+                        str(body.get("text", "")),
+                        runner=str(body.get("runner", "echo")),
+                        workspace=body.get("workspace"),
+                        external_id=body.get("externalId"),
+                    )
+                    self._json(_emit_result(result), HTTPStatus.ACCEPTED)
+                elif path.startswith("/webhooks/v1/"):
+                    source = path.removeprefix("/webhooks/v1/").strip("/")
+                    if not source or "/" in source:
+                        raise ValueError("invalid webhook source")
+                    raw_body, body = self._raw_body()
+                    event = event_from_webhook(
+                        source,
+                        body,
+                        dict(self.headers.items()),
+                        occurred_at=isoformat(application.clock.now()),
+                        raw_body=raw_body,
+                        github_secret=os.environ.get("LIVIS_GITHUB_WEBHOOK_SECRET"),
+                    )
+                    result = application.emit(event)
+                    self._json(_emit_result(result), HTTPStatus.ACCEPTED)
+                elif path.startswith("/api/v1/approvals/") and path.endswith("/decisions"):
                     approval_id = path.removeprefix("/api/v1/approvals/").removesuffix("/decisions")
                     body = self._body()
                     run_id = application.approve(
@@ -80,6 +117,10 @@ def make_handler(application: ArmorApplication) -> type[BaseHTTPRequestHandler]:
                     self._json(asdict(result), HTTPStatus.ACCEPTED)
                 else:
                     self._error(HTTPStatus.NOT_FOUND, "resource not found")
+            except WebhookSignatureError as exc:
+                self._error(HTTPStatus.UNAUTHORIZED, str(exc))
+            except ValidationError as exc:
+                self._error(HTTPStatus.BAD_REQUEST, str(exc))
             except ArmorError as exc:
                 self._error(HTTPStatus.CONFLICT, str(exc))
             except Exception as exc:  # pragma: no cover - defensive HTTP boundary
@@ -115,6 +156,9 @@ def make_handler(application: ArmorApplication) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _body(self) -> dict[str, Any]:
+            return self._raw_body()[1]
+
+        def _raw_body(self) -> tuple[bytes, dict[str, Any]]:
             length = int(self.headers.get("Content-Length", "0"))
             if length > 1_000_000:
                 raise ValueError("request body is too large")
@@ -122,7 +166,7 @@ def make_handler(application: ArmorApplication) -> type[BaseHTTPRequestHandler]:
             body = json.loads(raw)
             if not isinstance(body, dict):
                 raise ValueError("request body must be an object")
-            return body
+            return raw, body
 
         def _json(self, value: Any, status: HTTPStatus = HTTPStatus.OK) -> None:
             data = json.dumps(value, ensure_ascii=False, default=str).encode()
@@ -142,12 +186,26 @@ def make_handler(application: ArmorApplication) -> type[BaseHTTPRequestHandler]:
     return DashboardHandler
 
 
+def create_server(
+    application: ArmorApplication, host: str = "127.0.0.1", port: int = 8787
+) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), make_handler(application))
+
+
 def serve_ui(application: ArmorApplication, host: str = "127.0.0.1", port: int = 8787) -> None:
-    server = ThreadingHTTPServer((host, port), make_handler(application))
-    print(f"Livis Armor Console: http://{host}:{port}")
+    server = create_server(application, host, port)
+    print(f"Livis Armor Console: http://{host}:{server.server_port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+
+
+def _emit_result(result: Any) -> dict[str, Any]:
+    return {
+        "eventId": result.event_id,
+        "duplicate": result.duplicate,
+        "runIds": list(result.run_ids),
+    }

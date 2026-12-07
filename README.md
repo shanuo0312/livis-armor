@@ -11,6 +11,7 @@
 - 审批 Checkpoint，等待期间不保留进程或模型会话
 - Command Runner 插件机制，不绑定任何模型厂商
 - `livis` CLI 与明亮 JARVIS 风格的 Armor Nexus 控制台
+- 桌面 WebView、HTTP API、通用 Webhook 与 GitHub 签名 Webhook
 
 ## 快速开始
 
@@ -43,6 +44,15 @@ livis --config config/example.json ui --port 8787
 ```
 
 浏览器打开 `http://127.0.0.1:8787`。控制台直接读取本地事件账本，展示 Run 状态、事件流、Runner 网络和待审批操作。
+
+启动桌面端：
+
+```bash
+pip install -e '.[desktop]'
+livis --config config/example.json desktop
+```
+
+HTTP API 与 Webhook 示例参见 [接入方式文档](docs/access-methods.md)。
 
 ## 接入任意 Agent
 

@@ -36,6 +36,39 @@
       "concurrency": {
         "key": "runner:echo"
       }
+    },
+    {
+      "id": "github-pr-opened",
+      "version": 1,
+      "enabled": true,
+      "priority": 60,
+      "when": {
+        "source": "github",
+        "type": "github.pull_request.opened",
+        "subject_type": "pull_request"
+      },
+      "dispatch": {
+        "runner": "echo",
+        "timeout": "30s"
+      },
+      "coalesce": {
+        "key": "github:${subject.id}",
+        "window": "5m"
+      }
+    },
+    {
+      "id": "monitoring-incident",
+      "version": 1,
+      "enabled": true,
+      "priority": 40,
+      "when": {
+        "source": "monitoring",
+        "type": "incident.opened"
+      },
+      "dispatch": {
+        "runner": "echo",
+        "timeout": "30s"
+      }
     }
   ]
 }

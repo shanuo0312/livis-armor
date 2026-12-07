@@ -32,3 +32,7 @@ class NotFoundError(ArmorError):
 
 class ConflictError(ArmorError):
     pass
+
+
+class WebhookSignatureError(ArmorError):
+    pass

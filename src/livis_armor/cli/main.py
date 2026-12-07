@@ -15,6 +15,7 @@ from livis_armor.core.application import ArmorApplication, _run_to_dict
 from livis_armor.core.rules import RuleEngine
 from livis_armor.ledger.sqlite import SQLiteStore
 from livis_armor.plugins.runners import RunnerRegistry
+from livis_armor.ui.desktop import serve_desktop
 from livis_armor.ui.server import serve_ui
 
 
@@ -74,6 +75,11 @@ def _parser() -> argparse.ArgumentParser:
     ui = sub.add_parser("ui", help="start the Armor Nexus web console")
     ui.add_argument("--host", default="127.0.0.1")
     ui.add_argument("--port", type=int, default=8787)
+
+    desktop = sub.add_parser("desktop", help="start Armor Nexus as a desktop application")
+    desktop.add_argument("--port", type=int, default=0)
+    desktop.add_argument("--width", type=int, default=1440)
+    desktop.add_argument("--height", type=int, default=920)
     return parser
 
 
@@ -173,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "ui":
             serve_ui(app, host=args.host, port=args.port)
+        elif args.command == "desktop":
+            serve_desktop(app, port=args.port, width=args.width, height=args.height)
         return 0
     except (ArmorError, OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

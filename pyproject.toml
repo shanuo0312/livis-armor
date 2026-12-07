@@ -21,6 +21,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.8"]
+desktop = ["pywebview>=5.3"]
 
 [project.scripts]
 livis = "livis_armor.cli.main:main"
